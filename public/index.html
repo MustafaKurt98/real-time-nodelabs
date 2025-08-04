@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Chat</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .app-container {
+            width: 90%;
+            max-width: 1000px;
+            height: 80vh;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            display: flex;
+        }
+
+        /* Login/Register Screen */
+        .auth-screen {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .auth-form {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            min-width: 350px;
+            color: #333;
+        }
+
+        .auth-form h2 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #667eea;
+            font-size: 28px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            transition: background 0.3s;
+        }
+
+        .btn:hover {
+            background: #5a67d8;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .btn-secondary:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .message {
+            text-align: center;
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .message.error {
+            background: #fee;
+            color: #c53030;
+            border: 1px solid #feb2b2;
+        }
+
+        .message.success {
+            background: #f0fff4;
+            color: #22543d;
+            border: 1px solid #9ae6b4;
+        }
+
+        /* Chat Interface */
+        .chat-interface {
+            width: 100%;
+            display: flex;
+            height: 100%;
+        }
+
+        /* Users Sidebar */
+        .users-sidebar {
+            width: 300px;
+            background: #f8fafc;
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .users-header {
+            padding: 20px;
+            background: #667eea;
+            color: white;
+            font-weight: 600;
+            font-size: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logout-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .logout-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .users-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px 0;
+        }
+
+        .user-item {
+            padding: 15px 20px;
+            cursor: pointer;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: background 0.2s;
+        }
+
+        .user-item:hover {
+            background: #edf2f7;
+        }
+
+        .user-item.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #667eea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        .user-item.active .user-avatar {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .user-info {
+            flex: 1;
+        }
+
+        .user-name {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .user-status {
+            font-size: 12px;
+            color: #718096;
+            margin-top: 2px;
+        }
+
+        .user-item.active .user-status {
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #cbd5e0;
+        }
+
+        .status-dot.online {
+            background: #48bb78;
+        }
+
+        /* Chat Area */
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-header {
+            padding: 20px;
+            background: white;
+            border-bottom: 1px solid #e2e8f0;
+            font-weight: 600;
+            color: #2d3748;
+        }
+
+        .messages-container {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #f7fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .message-bubble {
+            max-width: 70%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            word-wrap: break-word;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .message-bubble.sent {
+            align-self: flex-end;
+            background: #667eea;
+            color: white;
+        }
+
+        .message-bubble.received {
+            align-self: flex-start;
+            background: white;
+            color: #2d3748;
+            border: 1px solid #e2e8f0;
+        }
+
+        .message-time {
+            font-size: 11px;
+            opacity: 0.7;
+            margin-top: 4px;
+        }
+
+        .empty-chat {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            color: #718096;
+        }
+
+        .empty-chat h3 {
+            margin-bottom: 10px;
+            font-size: 20px;
+        }
+
+        /* Message Input */
+        .message-input-area {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .message-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 25px;
+            outline: none;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .message-input:focus {
+            border-color: #667eea;
+        }
+
+        .message-input:disabled {
+            background: #f7fafc;
+            color: #a0aec0;
+        }
+
+        .send-button {
+            width: 45px;
+            height: 45px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s;
+        }
+
+        .send-button:hover:not(:disabled) {
+            background: #5a67d8;
+        }
+
+        .send-button:disabled {
+            background: #cbd5e0;
+            cursor: not-allowed;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .app-container {
+                width: 100%;
+                height: 100vh;
+                border-radius: 0;
+            }
+
+            .users-sidebar {
+                width: 250px;
+            }
+
+            .auth-form {
+                min-width: 300px;
+                margin: 20px;
+            }
+        }
+
+        /* Search Styles */
+        .header-buttons {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .search-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 50%;
+            width: 35px;
+            height: 35px;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .search-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.05);
+        }
+
+        .search-container {
+            padding: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .search-box {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .search-input {
+            flex: 1;
+            padding: 10px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            font-size: 14px;
+            outline: none;
+        }
+
+        .search-input:focus {
+            border-color: rgba(255, 255, 255, 0.6);
+            background: white;
+        }
+
+        .search-action-btn,
+        .clear-search-btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .search-action-btn {
+            background: #667eea;
+            color: white;
+        }
+
+        .search-action-btn:hover {
+            background: #5a67d8;
+        }
+
+        .clear-search-btn {
+            background: #e53e3e;
+            color: white;
+        }
+
+        .clear-search-btn:hover {
+            background: #c53030;
+        }
+
+        .search-results {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .search-results h4 {
+            color: white;
+            font-size: 14px;
+            margin-bottom: 10px;
+            padding-left: 5px;
+        }
+
+        .search-result-item {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .search-result-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .search-result-content {
+            color: white;
+            font-weight: 500;
+            margin-bottom: 6px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .search-result-meta {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 12px;
+        }
+
+        .search-highlight {
+            background: rgba(255, 255, 0, 0.3);
+            color: #2d3748;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: 600;
+        }
+
+        .search-empty {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.6);
+            font-style: italic;
+            padding: 40px 20px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Authentication Screen -->
+        <div id="authScreen" class="auth-screen">
+            <div class="auth-form">
+                <h2 id="authTitle">Giriş Yap</h2>
+
+                <div class="form-group" id="usernameGroup" style="display: none;">
+                    <label for="username">Kullanıcı Adı</label>
+                    <input type="text" id="username" placeholder="Kullanıcı adınızı girin">
+                </div>
+
+                <div class="form-group">
+                    <label for="email">E-posta</label>
+                    <input type="email" id="email" placeholder="E-posta adresinizi girin">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Şifre</label>
+                    <input type="password" id="password" placeholder="Şifrenizi girin">
+                </div>
+
+                <button class="btn" id="authButton">Giriş Yap</button>
+                <button class="btn btn-secondary" id="toggleButton">Hesabınız yok mu? Kayıt olun</button>
+
+
+                <div id="authMessage"></div>
+            </div>
+        </div>
+
+        <!-- Chat Interface -->
+        <div id="chatInterface" class="chat-interface hidden">
+            <!-- Users Sidebar -->
+            <div class="users-sidebar">
+                <div class="users-header">
+                    <span id="currentUserName">Kullanıcılar</span>
+                    <div class="header-buttons">
+                        <button class="search-btn" id="searchToggleButton" title="Mesajlarda Ara">🔍</button>
+                        <button class="logout-btn" id="logoutButton">Çıkış</button>
+                    </div>
+                </div>
+
+                <!-- Search Box (Initially Hidden) -->
+                <div class="search-container" id="searchContainer" style="display: none;">
+                    <div class="search-box">
+                        <input type="text" id="searchInput" placeholder="Mesajlarda ara..." class="search-input">
+                        <button id="searchBtn" class="search-action-btn">Ara</button>
+                        <button id="clearSearchBtn" class="clear-search-btn" style="display: none;">✖</button>
+                    </div>
+                </div>
+                <div class="users-list" id="usersList">
+                    <!-- Users will be populated here -->
+                </div>
+
+                <!-- Search Results (Initially Hidden) -->
+                <div class="search-results" id="searchResults" style="display: none;">
+                    <h4>Arama Sonuçları</h4>
+                    <div id="searchResultsList">
+                        <!-- Search results will be displayed here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chat Area -->
+            <div class="chat-area">
+                <div class="chat-header">
+                    <span id="chatHeaderTitle">Bir kullanıcı seçin</span>
+                </div>
+
+                <div class="messages-container" id="messagesContainer">
+                    <div class="empty-chat">
+                        <h3>💬 Sohbet Başlatın</h3>
+                        <p>Sol taraftan bir kullanıcı seçerek sohbet başlayabilirsiniz</p>
+                    </div>
+                </div>
+
+                <div class="message-input-area">
+                    <input type="text" id="messageInput" class="message-input" placeholder="Mesaj yazın..." disabled>
+                    <button class="send-button" id="sendButton" disabled>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = `http://${window.location.hostname}:3000/api`;
+        let socket = null;
+        let currentUser = null;
+        let selectedUser = null;
+        let onlineUsers = new Set();
+
+        const authScreen = document.getElementById('authScreen');
+        const chatInterface = document.getElementById('chatInterface');
+        const authTitle = document.getElementById('authTitle');
+        const usernameGroup = document.getElementById('usernameGroup');
+        const usernameInput = document.getElementById('username');
+        const emailInput = document.getElementById('email');
+        const passwordInput = document.getElementById('password');
+        const authButton = document.getElementById('authButton');
+        const toggleButton = document.getElementById('toggleButton');
+
+        const authMessage = document.getElementById('authMessage');
+        const currentUserName = document.getElementById('currentUserName');
+        const logoutButton = document.getElementById('logoutButton');
+        const usersList = document.getElementById('usersList');
+        const chatHeaderTitle = document.getElementById('chatHeaderTitle');
+        const messagesContainer = document.getElementById('messagesContainer');
+        const messageInput = document.getElementById('messageInput');
+        const sendButton = document.getElementById('sendButton');
+
+        let isRegisterMode = false;
+
+        window.addEventListener('load', () => {
+
+            checkExistingLogin();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            toggleButton.addEventListener('click', toggleAuthMode);
+            authButton.addEventListener('click', handleAuth);
+
+
+            [usernameInput, emailInput, passwordInput].forEach(input => {
+                input.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') handleAuth();
+                });
+            });
+
+            logoutButton.addEventListener('click', handleLogout);
+            sendButton.addEventListener('click', sendMessage);
+            messageInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+        }
+
+
+
+        function toggleAuthMode() {
+            isRegisterMode = !isRegisterMode;
+
+            if (isRegisterMode) {
+                authTitle.textContent = 'Kayıt Ol';
+                authButton.textContent = 'Kayıt Ol';
+                toggleButton.textContent = 'Zaten hesabınız var mı? Giriş yapın';
+                usernameGroup.style.display = 'block';
+            } else {
+                authTitle.textContent = 'Giriş Yap';
+                authButton.textContent = 'Giriş Yap';
+                toggleButton.textContent = 'Hesabınız yok mu? Kayıt olun';
+                usernameGroup.style.display = 'none';
+            }
+
+
+            clearAuthMessage();
+        }
+
+        async function handleAuth() {
+            const email = emailInput.value.trim();
+            const password = passwordInput.value.trim();
+            const username = usernameInput.value.trim();
+
+            if (!email || !password) {
+                showAuthMessage('E-posta ve şifre gerekli', 'error');
+                return;
+            }
+
+            if (isRegisterMode && !username) {
+                showAuthMessage('Kullanıcı adı gerekli', 'error');
+                return;
+            }
+
+            try {
+                authButton.disabled = true;
+                authButton.textContent = isRegisterMode ? 'Kayıt ediliyor...' : 'Giriş yapılıyor...';
+
+                const endpoint = isRegisterMode ? '/auth/register' : '/auth/login';
+                const body = isRegisterMode ? { username, email, password } : { email, password };
+
+
+
+                const response = await fetch(API_BASE + endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+
+                const data = await response.json();
+
+
+                if (data.status === 'success') {
+                    localStorage.setItem('token', data.data.accessToken);
+                    localStorage.setItem('refreshToken', data.data.refreshToken);
+                    localStorage.setItem('user', JSON.stringify(data.data.user));
+
+                    currentUser = data.data.user;
+                    showAuthMessage(isRegisterMode ? 'Kayıt başarılı!' : 'Giriş başarılı!', 'success');
+
+                    setTimeout(() => {
+                        showChatInterface();
+                    }, 1000);
+                } else {
+                    showAuthMessage(data.message || 'Bir hata oluştu', 'error');
+                }
+            } catch (error) {
+                console.error('🚨 Auth error:', error);
+                showAuthMessage('Bağlantı hatası', 'error');
+            } finally {
+                authButton.disabled = false;
+                authButton.textContent = isRegisterMode ? 'Kayıt Ol' : 'Giriş Yap';
+            }
+        }
+
+        function checkExistingLogin() {
+            const token = localStorage.getItem('token');
+            const userData = localStorage.getItem('user');
+
+            if (token && userData) {
+                try {
+                    currentUser = JSON.parse(userData);
+
+                    showChatInterface();
+                } catch (error) {
+                    console.error('🚨 Invalid stored user data');
+                    localStorage.clear();
+                }
+            }
+        }
+
+        function showChatInterface() {
+            authScreen.classList.add('hidden');
+            chatInterface.classList.remove('hidden');
+            currentUserName.textContent = currentUser.username;
+
+            initializeSocket();
+            loadUsers();
+        }
+
+        function initializeSocket() {
+            const token = localStorage.getItem('token');
+
+            socket = io({
+                auth: { token }
+            });
+
+            socket.on('connect', () => {
+                ('🔌 Socket connected');
+                socket.emit('get_online_users');
+            });
+
+            socket.on('user_online', (data) => {
+                ('👤 User online:', data);
+                onlineUsers.add(data.userId);
+                updateUserStatus(data.userId, true);
+            });
+
+            socket.on('user_offline', (data) => {
+                ('👤 User offline:', data);
+                onlineUsers.delete(data.userId);
+                updateUserStatus(data.userId, false);
+            });
+
+            socket.on('message_received', (data) => {
+                ('💬 Message received:', data);
+                if (selectedUser &&
+                    (data.message.sender._id === selectedUser._id ||
+                        data.message.sender._id === currentUser._id)) {
+                    displayMessage(data.message);
+                }
+            });
+
+            socket.on('new_message_notification', (data) => {
+                ('🔔 New message notification:', data);
+                if (selectedUser && data.message.sender._id === selectedUser._id) {
+                    displayMessage(data.message);
+                }
+            });
+
+            socket.on('error', (error) => {
+                console.error('🚨 Socket error:', error);
+            });
+
+            socket.on('disconnect', () => {
+                ('🔌 Socket disconnected');
+            });
+
+            socket.on('online_users_list', (users) => {
+                ('👥 Online users list:', users);
+                onlineUsers.clear();
+                users.forEach(user => {
+                    const userId = user.userId || user._id || user;
+                    onlineUsers.add(userId);
+                });
+                refreshUserStatuses();
+            });
+        }
+
+        async function loadUsers() {
+            try {
+                const response = await fetch(API_BASE + '/user/list', {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                });
+
+                const data = await response.json();
+                ('👥 Users loaded:', data);
+
+                if (data.status === 'success') {
+                    displayUsers(data.data.users.filter(user => user._id !== currentUser._id));
+                    setTimeout(() => refreshUserStatuses(), 100);
+                }
+            } catch (error) {
+                console.error('🚨 Error loading users:', error);
+            }
+        }
+
+        function displayUsers(users) {
+            usersList.innerHTML = '';
+
+            users.forEach(user => {
+                const userElement = document.createElement('div');
+                userElement.className = 'user-item';
+                userElement.dataset.userId = user._id;
+
+                const isOnline = onlineUsers.has(user._id);
+
+                userElement.innerHTML = `
+                    <div class="user-avatar">${user.username.charAt(0).toUpperCase()}</div>
+                    <div class="user-info">
+                        <div class="user-name">${user.username}</div>
+                        <div class="user-status">${isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</div>
+                    </div>
+                    <div class="status-dot ${isOnline ? 'online' : ''}"></div>
+                `;
+
+                userElement.addEventListener('click', () => selectUser(user, userElement));
+                usersList.appendChild(userElement);
+            });
+        }
+
+        function updateUserStatus(userId, isOnline) {
+            const userElement = document.querySelector(`[data-user-id="${userId}"]`);
+            if (userElement) {
+                const statusText = userElement.querySelector('.user-status');
+                const statusDot = userElement.querySelector('.status-dot');
+
+                statusText.textContent = isOnline ? 'Çevrimiçi' : 'Çevrimdışı';
+                statusDot.className = `status-dot ${isOnline ? 'online' : ''}`;
+            }
+        }
+
+        function refreshUserStatuses() {
+            const userElements = document.querySelectorAll('[data-user-id]');
+            userElements.forEach(userElement => {
+                const userId = userElement.dataset.userId;
+                const isOnline = onlineUsers.has(userId);
+                const statusText = userElement.querySelector('.user-status');
+                const statusDot = userElement.querySelector('.status-dot');
+
+                statusText.textContent = isOnline ? 'Çevrimiçi' : 'Çevrimdışı';
+                statusDot.className = `status-dot ${isOnline ? 'online' : ''}`;
+            });
+        }
+
+        async function selectUser(user, userElement) {
+            selectedUser = user;
+            chatHeaderTitle.textContent = user.username;
+
+            document.querySelectorAll('.user-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            userElement.classList.add('active');
+
+            messageInput.disabled = false;
+            sendButton.disabled = false;
+            messageInput.placeholder = `${user.username} ile mesajlaşın...`;
+
+            await loadConversation();
+        }
+
+        async function loadConversation() {
+            try {
+                ('💬 Loading conversation with:', selectedUser.username);
+
+                const convResponse = await fetch(API_BASE + `/messages/conversation-with/${selectedUser._id}`, {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                });
+
+                const convData = await convResponse.json();
+                ('📋 Conversation data:', convData);
+
+                if (convData.status === 'success' && convData.data.conversation) {
+                    const conversationId = convData.data.conversation._id;
+
+                    socket.emit('join_room', conversationId);
+
+                    const messagesResponse = await fetch(API_BASE + `/messages/conversations/${conversationId}`, {
+                        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                    });
+
+                    const messagesData = await messagesResponse.json();
+                    ('💬 Messages data:', messagesData);
+
+                    if (messagesData.status === 'success') {
+                        displayMessages(messagesData.data.messages.messages || []);
+                    }
+                } else {
+                    displayMessages([]);
+                }
+            } catch (error) {
+                console.error('🚨 Error loading conversation:', error);
+                displayMessages([]);
+            }
+        }
+
+        function displayMessages(messages) {
+            messagesContainer.innerHTML = '';
+
+            if (messages.length === 0) {
+                messagesContainer.innerHTML = `
+                    <div class="empty-chat">
+                        <h3>💬 Henüz mesaj yok</h3>
+                        <p>İlk mesajınızı göndererek sohbeti başlatın</p>
+                    </div>
+                `;
+                return;
+            }
+
+            messages.forEach(message => {
+                displayMessage(message);
+            });
+
+            scrollToBottom();
+        }
+
+        function displayMessage(message) {
+            const emptyChat = messagesContainer.querySelector('.empty-chat');
+            if (emptyChat) {
+                emptyChat.remove();
+            }
+
+            const messageElement = document.createElement('div');
+            const isSent = message.sender._id === currentUser._id;
+
+            messageElement.className = `message-bubble ${isSent ? 'sent' : 'received'}`;
+            messageElement.innerHTML = `
+                <div>${message.content}</div>
+                <div class="message-time">${formatTime(message.createdAt)}</div>
+            `;
+
+            messagesContainer.appendChild(messageElement);
+            scrollToBottom();
+        }
+
+        async function sendMessage() {
+            const content = messageInput.value.trim();
+            if (!content || !selectedUser) return;
+
+            try {
+                ('📤 Sending message:', { to: selectedUser.username, content });
+
+                const response = await fetch(API_BASE + '/messages/send', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`
+                    },
+                    body: JSON.stringify({
+                        recipientId: selectedUser._id,
+                        content: content
+                    })
+                });
+
+                const data = await response.json();
+                ('📤 Send response:', data);
+
+                if (data.status === 'success') {
+                    messageInput.value = '';
+                    ('✅ Message sent successfully:', data.data.message);
+                }
+            } catch (error) {
+                console.error('🚨 Error sending message:', error);
+            }
+        }
+
+        function handleLogout() {
+            if (socket) {
+                socket.disconnect();
+            }
+
+            localStorage.clear();
+            currentUser = null;
+            selectedUser = null;
+            onlineUsers.clear();
+
+            authScreen.classList.remove('hidden');
+            chatInterface.classList.add('hidden');
+
+            emailInput.value = '';
+            passwordInput.value = '';
+            usernameInput.value = '';
+            messageInput.value = '';
+            clearAuthMessage();
+
+            console.log('🚪 Logged out');
+        }
+
+        function showAuthMessage(message, type) {
+            authMessage.textContent = message;
+            authMessage.className = `message ${type}`;
+        }
+
+        function clearAuthMessage() {
+            authMessage.textContent = '';
+            authMessage.className = 'message';
+        }
+
+        function formatTime(timestamp) {
+            const date = new Date(timestamp);
+            return date.toLocaleTimeString('tr-TR', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function scrollToBottom() {
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        let isSearchVisible = false;
+
+        function toggleSearch() {
+            const searchContainer = document.getElementById('searchContainer');
+            const searchInput = document.getElementById('searchInput');
+
+            isSearchVisible = !isSearchVisible;
+
+            if (isSearchVisible) {
+                searchContainer.style.display = 'block';
+                searchInput.focus();
+            } else {
+                searchContainer.style.display = 'none';
+                clearSearch();
+            }
+        }
+
+        async function searchMessages() {
+            const query = document.getElementById('searchInput').value.trim();
+            if (!query || query.length < 2) {
+                showAuthMessage('Arama sorgusu en az 2 karakter olmalıdır', 'error');
+                return;
+            }
+
+            try {
+                const token = localStorage.getItem('token');
+                const response = await fetch(API_BASE + `/search/messages?q=${encodeURIComponent(query)}`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    displaySearchResults(data.data);
+                } else if (response.status === 500) {
+                    showAuthMessage('Arama servisi şu anda kullanılamıyor (Elasticsearch bağlantısı yok)', 'error');
+                } else {
+                    showAuthMessage('Arama işlemi başarısız', 'error');
+                }
+            } catch (error) {
+                console.error('Search error:', error);
+                showAuthMessage('Arama sırasında bir hata oluştu', 'error');
+            }
+        }
+
+        function displaySearchResults(results) {
+            const searchResults = document.getElementById('searchResults');
+            const searchResultsList = document.getElementById('searchResultsList');
+            const usersList = document.getElementById('usersList');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+            if (results.total === 0) {
+                searchResultsList.innerHTML = '<div class="search-empty">Arama sonucu bulunamadı</div>';
+            } else {
+                searchResultsList.innerHTML = results.messages.map(message => {
+                    const highlightedContent = message.highlights && message.highlights.content
+                        ? message.highlights.content.join('...')
+                        : message.content;
+
+                    const displayContent = highlightedContent.replace(
+                        /<mark>/g, '<span class="search-highlight">'
+                    ).replace(/<\/mark>/g, '</span>');
+
+                    return `
+                        <div class="search-result-item" data-conversation-id="${message.conversationId}" data-sender-id="${message.senderId}">
+                            <div class="search-result-content">${displayContent}</div>
+                            <div class="search-result-meta">
+                                Gönderen: ${message.senderUsername} • ${formatTime(message.createdAt)}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                document.querySelectorAll('.search-result-item').forEach(item => {
+                    item.addEventListener('click', async () => {
+                        const senderId = item.dataset.senderId;
+
+                        const users = Array.from(document.querySelectorAll('.user-item'));
+                        const userElement = users.find(u => u.dataset.userId === senderId);
+
+                        if (userElement) {
+                            clearSearch();
+                            userElement.click();
+                        }
+                    });
+                });
+            }
+
+            searchResults.style.display = 'block';
+            usersList.style.display = 'none';
+            clearSearchBtn.style.display = 'inline-block';
+        }
+
+        function clearSearch() {
+            const searchInput = document.getElementById('searchInput');
+            const searchResults = document.getElementById('searchResults');
+            const usersList = document.getElementById('usersList');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+            searchInput.value = '';
+            searchResults.style.display = 'none';
+            usersList.style.display = 'block';
+            clearSearchBtn.style.display = 'none';
+        }
+
+        function formatTime(timestamp) {
+            const date = new Date(timestamp);
+            return date.toLocaleTimeString('tr-TR', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const searchToggleButton = document.getElementById('searchToggleButton');
+            if (searchToggleButton) {
+                searchToggleButton.addEventListener('click', toggleSearch);
+            }
+
+            const searchBtn = document.getElementById('searchBtn');
+            if (searchBtn) {
+                searchBtn.addEventListener('click', searchMessages);
+            }
+
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+            if (clearSearchBtn) {
+                clearSearchBtn.addEventListener('click', clearSearch);
+            }
+
+            const searchInput = document.getElementById('searchInput');
+            if (searchInput) {
+                searchInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        searchMessages();
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+
+</html>
